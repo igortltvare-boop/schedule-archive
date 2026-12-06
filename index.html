@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f0f1a">
+<title>Архив графиков</title>
+<style>
+:root{
+  --bg:#0f0f1a; --card:#1a1a2e; --card2:#22223a;
+  --accent:#4cc9f0; --accent2:#7209b7;
+  --text:#e8e8e8; --muted:#a0a0b0;
+  --green:#2ecc71; --red:#e74c3c;
+  --border:#2a2a40;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  background:var(--bg);color:var(--text);min-height:100vh;
+  padding:12px 12px 90px;line-height:1.4;font-size:15px;
+}
+h1{font-size:1.15rem;color:var(--accent);text-align:center;margin:6px 0 12px}
+h2{font-size:1rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:0 0 10px}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 3px 14px rgba(0,0,0,.3)}
+input,select,button{font-family:inherit;font-size:1rem}
+input,select{width:100%;padding:11px 12px;border:2px solid var(--border);border-radius:10px;background:#12121f;color:var(--text);outline:none;}
+input:focus,select:focus{border-color:var(--accent)}
+label{display:block;font-size:.85rem;color:var(--muted);margin:10px 0 4px}
+button{border:none;border-radius:10px;padding:12px;font-weight:600;background:var(--card2);color:var(--text);cursor:pointer;transition:transform .1s,opacity .1s;}
+button:active{transform:scale(.98);opacity:.9}
+.btn-main{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;width:100%;margin-top:10px}
+.btn-small{padding:7px 10px;font-size:.85rem}
+.tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--border);z-index:1000;}
+.tabs button{flex:1;border-radius:0;background:transparent;color:var(--muted);padding:12px 4px;font-size:.78rem;font-weight:600;}
+.tabs button.active{color:var(--accent);border-top:3px solid var(--accent)}
+.tab-page{display:none}.tab-page.active{display:block}
+.month-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.month-nav button{width:46px;padding:10px 0;font-size:1.2rem;background:var(--card2)}
+.month-title{font-size:1.05rem;font-weight:700;text-align:center;flex:1}
+
+/* Сетка календаря */
+.grid-calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 10px; }
+.day-cell { 
+  background: var(--card2); border-radius: 8px; padding: 6px 2px; text-align: center; 
+  cursor: pointer; border: 2px solid transparent; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 55px; transition: all 0.2s;
+}
+.day-cell.empty { background: transparent; border: none; cursor: default; }
+.day-cell.today { border-color: var(--accent); }
+.day-cell.has-data { border-color: var(--green); }
+.day-num { font-size: 1rem; font-weight: 600; color: var(--text); margin-bottom: 2px; }
+.day-data { font-size: 0.75rem; color: var(--accent); font-weight: bold; line-height: 1.1;}
+
+/* Модальное окно */
+.modal-bg {
+  position: fixed; top:0; left:0; right:0; bottom:0; background: rgba(0,0,0,0.85);
+  z-index: 2000; display: none; align-items: center; justify-content: center; padding: 20px;
+}
+.modal-bg.active { display: flex; }
+.modal-box { background: var(--card); border-radius: 14px; padding: 20px; width: 100%; max-width: 350px; border: 1px solid var(--accent); }
+.modal-title { font-size: 1.1rem; font-weight: bold; color: var(--accent); text-align: center; margin-bottom: 15px; }
+
+/* Поиск */
+.search-box { background: var(--card2); border-radius: 10px; padding: 12px; margin-bottom: 10px; border-left: 4px solid var(--accent); }
+.search-date { font-weight: bold; color: var(--accent); font-size: 1rem; margin-bottom: 4px; }
+.search-data { font-size: 1.1rem; color: var(--green); font-weight: bold; }
+</style>
+</head>
+<body>
+
+<h1>📁 Архив графиков</h1>
+
+<!-- ================= КАЛЕНДАРЬ ================= -->
+<div class="tab-page active" id="page-calendar">
+  <div class="card">
+    <div class="month-nav">
+      <button onclick="changeMonth(-1)">←</button>
+      <div class="month-title" id="calMonthTitle">—</div>
+      <button onclick="changeMonth(1)">→</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="grid-calendar" id="calendarGrid"></div>
+  </div>
+</div>
+
+<!-- ================= ПОИСК ================= -->
+<div class="tab-page" id="page-search">
+  <div class="card">
+    <h2>Поиск маршрута (36/2)</h2>
+    <input type="text" id="searchInput" placeholder="Введите 36/2" oninput="doSearch()">
+    <div class="hint" style="text-align:center; margin-top:6px; font-size:0.75rem;">Ищет строго по формату Маршрут/Очередь за последние 3 месяца.</div>
+  </div>
+  
+  <div class="card">
+    <h2>Результаты</h2>
+    <div id="searchResults"></div>
+  </div>
+</div>
+
+<!-- ================= ДАННЫЕ ================= -->
+<div class="tab-page" id="page-data">
+  <div class="card">
+    <h2>Экспорт и импорт</h2>
+    <button class="btn-main" onclick="exportData()">📥 Экспорт в файл</button>
+    <label style="margin-top:14px">Импорт из файла</label>
+    <input type="file" id="importFile" accept="application/json">
+    <button class="btn-main" onclick="importData()">📤 Импортировать</button>
+  </div>
+</div>
+
+<!-- МОДАЛКА ВВОДА -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal-box">
+    <div class="modal-title" id="modalDateTitle">15 декабря</div>
+    
+    <label>Маршрут (например, 36)</label>
+    <input type="text" id="inputRoute" placeholder="36">
+    
+    <label>Очередь (например, 2)</label>
+    <input type="text" id="inputQueue" placeholder="2">
+    
+    <button class="btn-main" onclick="saveEntry()">Сохранить</button>
+    <button class="btn-small" style="width:100%; margin-top:8px; background:var(--red); color:white" onclick="deleteEntry()">Удалить запись</button>
+    <button class="btn-small" style="width:100%; margin-top:8px" onclick="closeModal()">Отмена</button>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="active" data-tab="calendar" onclick="switchTab('calendar')">Календарь</button>
+  <button data-tab="search" onclick="switchTab('search')">Поиск</button>
+  <button data-tab="data" onclick="switchTab('data')">Данные</button>
+</div>
+
+<script>
+var STORAGE_KEY = 'schedule_archive_v1';
+var MONTH_NAMES = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+var MONTH_NAMES_GEN = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+
+// state = { "2026-12": { "15": { route: "36", queue: "2" } } }
+var state = {};
+var currentMonthKey = '';
+var activeDay = null;
+
+function pad(n){ return String(n).padStart(2,'0'); }
+function getCurrentMonthKey(){ var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth()+1); }
+function getDaysInMonth(year, month){ return new Date(year, month, 0).getDate(); }
+
+function loadState(){
+  try{
+    var raw = localStorage.getItem(STORAGE_KEY);
+    if(raw) state = JSON.parse(raw);
+  }catch(e){ console.error(e); }
+}
+function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+function changeMonth(delta){
+  var parts = currentMonthKey.split('-');
+  var y = parseInt(parts[0]), m = parseInt(parts[1]);
+  var d = new Date(y, m - 1 + delta, 1);
+  currentMonthKey = d.getFullYear() + '-' + pad(d.getMonth()+1);
+  renderCalendar();
+}
+
+function renderCalendar(){
+  var parts = currentMonthKey.split('-');
+  var year = parseInt(parts[0]), month = parseInt(parts[1]);
+  
+  document.getElementById('calMonthTitle').textContent = MONTH_NAMES[month-1] + ' ' + year;
+  
+  var grid = document.getElementById('calendarGrid');
+  grid.innerHTML = '';
+  
+  // Вычисляем первый день недели (Пн=1, Вс=7)
+  var firstDay = new Date(year, month-1, 1).getDay();
+  if(firstDay === 0) firstDay = 7; 
+  
+  // Пустые ячейки для отступов
+  for(var i=1; i<firstDay; i++){
+    var empty = document.createElement('div');
+    empty.className = 'day-cell empty';
+    grid.appendChild(empty);
+  }
+  
+  var daysInMonth = getDaysInMonth(year, month);
+  var today = new Date();
+  var isCurrentMonth = (today.getFullYear() === year && today.getMonth()+1 === month);
+  
+  var monthData = state[currentMonthKey] || {};
+  
+  for(var day=1; day<=daysInMonth; day++){
+    var dayStr = String(day);
+    var entry = monthData[dayStr];
+    
+    var cell = document.createElement('div');
+    cell.className = 'day-cell';
+    if(isCurrentMonth && today.getDate() === day) cell.classList.add('today');
+    if(entry && entry.route) cell.classList.add('has-data');
+    
+    var html = '<div class="day-num">' + day + '</div>';
+    if(entry && entry.route){
+      html += '<div class="day-data">' + escapeHtml(entry.route) + '/' + escapeHtml(entry.queue) + '</div>';
+    }
+    
+    cell.innerHTML = html;
+    cell.onclick = (function(d){ return function(){ openModal(d); }; })(day);
+    grid.appendChild(cell);
+  }
+}
+
+function openModal(day){
+  activeDay = day;
+  var parts = currentMonthKey.split('-');
+  var year = parseInt(parts[0]), month = parseInt(parts[1]);
+  
+  document.getElementById('modalDateTitle').textContent = day + ' ' + MONTH_NAMES_GEN[month-1] + ' ' + year;
+  
+  var entry = (state[currentMonthKey] && state[currentMonthKey][String(day)]) ? state[currentMonthKey][String(day)] : null;
+  
+  document.getElementById('inputRoute').value = entry ? entry.route : '';
+  document.getElementById('inputQueue').value = entry ? entry.queue : '';
+  
+  document.getElementById('modalBg').classList.add('active');
+}
+
+function closeModal(){
+  document.getElementById('modalBg').classList.remove('active');
+  activeDay = null;
+}
+
+function saveEntry(){
+  if(!activeDay) return;
+  var route = document.getElementById('inputRoute').value.trim();
+  var queue = document.getElementById('inputQueue').value.trim();
+  
+  if(!state[currentMonthKey]) state[currentMonthKey] = {};
+  
+  if(route === '' && queue === ''){
+    delete state[currentMonthKey][String(activeDay)];
+  } else {
+    state[currentMonthKey][String(activeDay)] = { route: route, queue: queue };
+  }
+  
+  saveState();
+  closeModal();
+  renderCalendar();
+}
+
+function deleteEntry(){
+  if(!activeDay) return;
+  if(!confirm('Удалить запись за это число?')) return;
+  
+  if(state[currentMonthKey] && state[currentMonthKey][String(activeDay)]){
+    delete state[currentMonthKey][String(activeDay)];
+    saveState();
+  }
+  
+  closeModal();
+  renderCalendar();
+}
+
+function doSearch(){
+  var query = document.getElementById('searchInput').value.trim();
+  var resBox = document.getElementById('searchResults');
+  resBox.innerHTML = '';
+  
+  if(!query) return;
+  
+  var results = [];
+  var now = new Date();
+  
+  // Формируем список ключей за последние 3 месяца (текущий и два предыдущих)
+  var monthsToCheck = [];
+  for(var i=0; i<3; i++){
+    var d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    monthsToCheck.push(d.getFullYear() + '-' + pad(d.getMonth()+1));
+  }
+  
+  // Ищем по всем месяцам из списка
+  monthsToCheck.forEach(function(mKey){
+    var monthData = state[mKey];
+    if(!monthData) return;
+    
+    var parts = mKey.split('-');
+    var monthName = MONTH_NAMES[parseInt(parts[1]) - 1] + ' ' + parts[0];
+    
+    for(var day in monthData){
+      var entry = monthData[day];
+      if(!entry || !entry.route) continue;
+      
+      var fullString = entry.route + '/' + entry.queue;
+      
+      // Строгое совпадение (игнорируем регистр и пробелы)
+      if(fullString.toLowerCase() === query.toLowerCase()){
+        results.push({
+          month: monthName,
+          day: parseInt(day),
+          data: fullString
+        });
+      }
+    }
+  });
+  
+  if(results.length === 0){
+    resBox.innerHTML = '<div class="empty" style="text-align:center; padding:16px; color:var(--muted)">Ничего не найдено за последние 3 месяца</div>';
+    return;
+  }
+  
+  // Сортируем результаты от новых к старым
+  results.sort(function(a,b){ return b.day - a.day; });
+  
+  results.forEach(function(r){
+    var div = document.createElement('div');
+    div.className = 'search-box';
+    div.innerHTML = '<div class="search-date">' + r.month + ', ' + r.day + ' число</div><div class="search-data">Маршрут: ' + escapeHtml(r.data) + '</div>';
+    resBox.appendChild(div);
+  });
+}
+
+function switchTab(name){
+  var pages = document.querySelectorAll('.tab-page');
+  for(var i=0; i<pages.length; i++) pages[i].classList.remove('active');
+  var btns = document.querySelectorAll('.tabs button');
+  for(var j=0; j<btns.length; j++) btns[j].classList.remove('active');
+  
+  document.getElementById('page-' + name).classList.add('active');
+  document.querySelector('.tabs button[data-tab="' + name + '"]').classList.add('active');
+  
+  if(name === 'calendar') renderCalendar();
+}
+
+function exportData(){
+  var blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'schedule_archive.json'; a.click();
+}
+function importData(){
+  var file = document.getElementById('importFile').files[0];
+  if(!file) return;
+  if(!confirm('Импорт заменит все данные. Продолжить?')) return;
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      var p = JSON.parse(e.target.result);
+      state = p;
+      saveState(); renderCalendar();
+      alert('Импорт успешен'); document.getElementById('importFile').value = '';
+    } catch(err) { alert('Ошибка файла'); }
+  };
+  reader.readAsText(file, 'utf-8');
+}
+
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, function(ch) { if(ch==='&') return '&amp;'; if(ch==='<') return '&lt;'; if(ch==='>') return '&gt;'; if(ch==='"') return '&quot;'; if(ch==="'") return '&#39;'; return ch; }); }
+
+window.onload = function(){
+  loadState();
+  currentMonthKey = getCurrentMonthKey();
+  renderCalendar();
+  switchTab('calendar');
+};
+</script>
+</body>
+</html>
